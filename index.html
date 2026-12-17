@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Goldschürf-Kompass</title>
+    <style>
+        /* =====================================================================
+           1. DESIGN-TOKENS & DYNAMISCHES RESPONSIVES SYSTEM (ERD- & GOLD-SCHEMA)
+           ===================================================================== */
+        :root {
+            --bg-canvas: #0d0a07;
+            --bg-surface: #17120d;
+            --bg-surface-elevated: #211a13;
+            --bg-inset: #0a0705;
+            --border-subtle: rgba(217, 167, 96, 0.16);
+            --border-strong: rgba(245, 190, 88, 0.32);
+
+            --text-primary: #faf5eb;
+            --text-secondary: #cbbba0;
+            --text-muted: #98866b;
+
+            --gold: #eab308;
+            --gold-bright: #fbbf24;
+            --gold-ink: #1a1203;
+            --gold-soft: rgba(234, 179, 8, 0.15);
+
+            --copper: #d97706;
+            --copper-soft: rgba(217, 119, 6, 0.15);
+
+            --sage: #34d399;
+            --sage-soft: rgba(52, 211, 153, 0.14);
+
+            --amber-warn: #f59e0b;
+            --danger-soft: rgba(244, 63, 94, 0.14);
+            --danger-text: #fda4af;
+
+            --radius-sm: 10px;
+            --radius-md: 15px;
+            --radius-lg: 22px;
+            --radius-pill: 9999px;
+
+            --pad-outer: clamp(0.75rem, 2.5vw, 1.65rem);
+            --pad-card: clamp(0.85rem, 2.2vw, 1.4rem);
+            --gap-main: clamp(0.75rem, 1.8vw, 1.2rem);
+            --shadow-card: 0 18px 40px -18px rgba(0, 0, 0, 0.78);
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg-canvas: #f7f3ea;
+                --bg-surface: #fffdf9;
+                --bg-surface-elevated: #f3ece0;
+                --bg-inset: #ede4d5;
+                --border-subtle: rgba(92, 64, 24, 0.14);
+                --border-strong: rgba(180, 116, 14, 0.34);
+
+                --text-primary: #1f170d;
+                --text-secondary: #574632;
+                --text-muted: #7c664c;
+
+                --gold: #b45309;
+                --gold-bright: #d97706;
+                --gold-ink: #ffffff;
+                --gold-soft: rgba(180, 83, 9, 0.11);
+
+                --copper: #9a3412;
+                --copper-soft: rgba(154, 52, 18, 0.11);
+
+                --sage: #047857;
+                --sage-soft: rgba(4, 120, 87, 0.11);
+
+                --danger-text: #be123c;
+                --shadow-card: 0 14px 32px -18px rgba(45, 29, 9, 0.16);
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            min-height: 100%;
+            min-height: 100svh;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            min-height: 100dvh;
+            min-height: 100svh;
+            line-height: 1.5;
+            padding:
+                max(var(--pad-outer), env(safe-area-inset-top))
+                max(var(--pad-outer), env(safe-area-inset-right))
+                max(var(--pad-outer), env(safe-area-inset-bottom))
+                max(var(--pad-outer), env(safe-area-inset-left));
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* =====================================================================
+           2. LAYOUT-STRUKTUR & TAB-NAVIGATION
+           ===================================================================== */
+        .app-shell {
+            width: 100%;
+            max-width: 1160px;
+            margin: 0 auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: var(--gap-main);
+        }
+
+        .hero-header {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: clamp(0.85rem, 2.2vw, 1.3rem);
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .brand-lockup {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            min-width: 0;
+        }
+
+        .pan-badge {
+            width: clamp(2.6rem, 4.8vw, 3.1rem);
+            height: clamp(2.6rem, 4.8vw, 3.1rem);
+            border-radius: var(--radius-md);
+            background: linear-gradient(135deg, var(--gold-bright), var(--copper));
+            color: var(--gold-ink);
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+            box-shadow: 0 8px 22px -6px rgba(234, 179, 8, 0.45);
+        }
+
+        .app-title {
+            font-size: clamp(1.2rem, 2.8vw, 1.62rem);
+            font-weight: 900;
+            letter-spacing: -0.025em;
+            line-height: 1.15;
+        }
+
+        .app-subtitle {
+            font-size: clamp(0.78rem, 1.4vw, 0.9rem);
+            color: var(--text-secondary);
+        }
+
+        .density-pill {
+            font-size: clamp(0.74rem, 1.3vw, 0.84rem);
+            font-weight: 800;
+            color: var(--gold-bright);
+            background: var(--gold-soft);
+            border: 1px solid var(--border-strong);
+            padding: 0.38rem 0.78rem;
+            border-radius: var(--radius-pill);
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (prefers-color-scheme: light) {
+            .density-pill {
+                color: var(--gold);
+            }
+        }
+
+        .tab-nav {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.4rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 0.35rem;
+            box-shadow: var(--shadow-card);
+        }
+
+        @media (min-width: 680px) {
+            .tab-nav {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .tab-btn {
+            appearance: none;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-secondary);
+            border-radius: var(--radius-md);
+            padding: 0.58rem 0.7rem;
+            font-size: clamp(0.8rem, 1.4vw, 0.92rem);
+            font-weight: 800;
+            cursor: pointer;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            text-align: center;
+        }
+
+        .tab-btn[aria-selected="true"] {
+            background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+            color: var(--gold-ink);
+            box-shadow: 0 6px 16px -6px rgba(234, 179, 8, 0.5);
+        }
+
+        .tab-panel {
+            display: none;
+            flex-direction: column;
+            gap: var(--gap-main);
+        }
+
+        .tab-panel.is-active {
+            display: flex;
+        }
+
+        /* =====================================================================
+           3. KARTEN, RASTER, BADGES & FORTSCHRITTSANZEIGE
+           ===================================================================== */
+        .two-col-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: var(--gap-main);
+            align-items: start;
+        }
+
+        @media (min-width: 860px) {
+            .two-col-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--pad-card);
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: clamp(0.65rem, 1.5vw, 0.95rem);
+        }
+
+        .card-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .section-eyebrow {
+            font-size: clamp(0.72rem, 1.25vw, 0.8rem);
+            font-weight: 850;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--gold-bright);
+        }
+
+        @media (prefers-color-scheme: light) {
+            .section-eyebrow {
+                color: var(--gold);
+            }
+        }
+
+        .card-title {
+            font-size: clamp(1.02rem, 1.9vw, 1.25rem);
+            font-weight: 850;
+            letter-spacing: -0.015em;
+        }
+
+        .body-copy {
+            font-size: clamp(0.86rem, 1.45vw, 0.96rem);
+            color: var(--text-secondary);
+        }
+
+        .body-copy strong {
+            color: var(--text-primary);
+        }
+
+        /* Dichte-Vergleichsbalken */
+        .density-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            background: var(--bg-inset);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 0.75rem;
+        }
+
+        .density-row {
+            display: flex;
+            flex-direction: column;
+            gap: 0.22rem;
+        }
+
+        .density-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: clamp(0.76rem, 1.3vw, 0.85rem);
+            font-weight: 750;
+        }
+
+        .density-track {
+            width: 100%;
+            height: 10px;
+            border-radius: var(--radius-pill);
+            background: var(--bg-surface-elevated);
+            overflow: hidden;
+        }
+
+        .density-fill {
+            height: 100%;
+            border-radius: var(--radius-pill);
+        }
+
+        /* Pfannenkunde-Liste */
+        .spec-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .spec-item {
+            background: var(--bg-inset);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 0.6rem 0.75rem;
+            font-size: clamp(0.83rem, 1.4vw, 0.92rem);
+            color: var(--text-secondary);
+        }
+
+        .spec-item strong {
+            color: var(--text-primary);
+        }
+
+        /* Interaktive Checklisten & Trainer-Schritte */
+        .progress-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .progress-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: clamp(0.78rem, 1.35vw, 0.86rem);
+            font-weight: 800;
+            color: var(--text-secondary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: var(--bg-inset);
+            border-radius: var(--radius-pill);
+            overflow: hidden;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--copper), var(--gold-bright));
+            transition: width 0.2s ease;
+        }
+
+        .step-card {
+            background: var(--bg-inset);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 0.72rem 0.82rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.42rem;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .step-card.is-done {
+            border-color: rgba(52, 211, 153, 0.4);
+            background: rgba(52, 211, 153, 0.05);
+        }
+
+        .step-check-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            cursor: pointer;
+            font-size: clamp(0.88rem, 1.5vw, 0.98rem);
+            font-weight: 800;
+            color: var(--text-primary);
+            min-height: 36px;
+        }
+
+        .step-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            min-width: 22px;
+            border-radius: 6px;
+            border: 2px solid var(--border-strong);
+            background: var(--bg-surface);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            margin-top: 1px;
+            transition: background 0.14s ease, border-color 0.14s ease;
+        }
+
+        .step-checkbox:checked {
+            background: var(--gold-bright);
+            border-color: var(--gold-bright);
+            color: var(--gold-ink);
+        }
+
+        .step-checkbox:checked::after {
+            content: "✓";
+            font-size: 14px;
+            font-weight: 900;
+            line-height: 1;
+        }
+
+        .step-tip {
+            font-size: clamp(0.8rem, 1.35vw, 0.89rem);
+            color: var(--text-secondary);
+            padding-left: 1.85rem;
+        }
+
+        /* =====================================================================
+           4. SPOT-FINDER (MERKMALS-AUSWAHL & STRATEGIE-AUSGABE)
+           ===================================================================== */
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+            gap: 0.5rem;
+        }
+
+        .feature-chip {
+            appearance: none;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-inset);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 0.65rem 0.75rem;
+            font-size: clamp(0.82rem, 1.4vw, 0.9rem);
+            font-weight: 750;
+            cursor: pointer;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.4rem;
+            text-align: left;
+            transition: border-color 0.14s ease, background 0.14s ease;
+        }
+
+        .feature-chip[aria-pressed="true"] {
+            background: var(--gold-soft);
+            border-color: var(--gold-bright);
+            color: var(--gold-bright);
+        }
+
+        @media (prefers-color-scheme: light) {
+            .feature-chip[aria-pressed="true"] {
+                color: var(--gold);
+            }
+        }
+
+        .spot-verdict-box {
+            background: var(--bg-inset);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-md);
+            padding: clamp(0.8rem, 2vw, 1.15rem);
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+        }
+
+        .probability-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.25rem 0.68rem;
+            border-radius: var(--radius-pill);
+            font-size: clamp(0.75rem, 1.3vw, 0.84rem);
+            font-weight: 850;
+            width: fit-content;
+        }
+
+        .prob-high {
+            background: var(--sage-soft);
+            color: var(--sage);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+
+        .prob-mid {
+            background: var(--gold-soft);
+            color: var(--gold-bright);
+            border: 1px solid var(--border-strong);
+        }
+
+        @media (prefers-color-scheme: light) {
+            .prob-mid {
+                color: var(--gold);
+            }
+        }
+
+        .prob-low {
+            background: var(--danger-soft);
+            color: var(--danger-text);
+            border: 1px solid rgba(244, 63, 94, 0.32);
+        }
+
+        /* =====================================================================
+           5. BUTTONS, GLOSSAR-SUCHE & HINWEISBOXEN
+           ===================================================================== */
+        .btn {
+            appearance: none;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-surface-elevated);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 0.5rem 0.82rem;
+            font-size: clamp(0.78rem, 1.35vw, 0.86rem);
+            font-weight: 800;
+            cursor: pointer;
+            min-height: 38px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.32rem;
+            transition: transform 0.08s ease, background 0.14s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .legal-callout {
+            background: var(--copper-soft);
+            border-left: 4px solid var(--copper);
+            border-radius: 0 var(--radius-md) var(--radius-md) 0;
+            padding: 0.78rem 0.9rem;
+            font-size: clamp(0.8rem, 1.35vw, 0.89rem);
+            color: var(--text-secondary);
+        }
+
+        .legal-callout strong {
+            color: var(--text-primary);
+        }
+
+        .search-input {
+            width: 100%;
+            min-height: 42px;
+            background: var(--bg-inset);
+            border: 1px solid var(--border-strong);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 0.55rem 0.78rem;
+            font-size: clamp(0.86rem, 1.45vw, 0.96rem);
+            font-weight: 600;
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: var(--gold-bright);
+        }
+
+        .glossary-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.55rem;
+        }
+
+        @media (min-width: 640px) {
+            .glossary-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .glossary-card {
+            background: var(--bg-inset);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 0.68rem 0.78rem;
+        }
+
+        .glossary-term {
+            font-size: clamp(0.88rem, 1.45vw, 0.96rem);
+            font-weight: 850;
+            color: var(--gold-bright);
+            margin-bottom: 0.2rem;
+        }
+
+        @media (prefers-color-scheme: light) {
+            .glossary-term {
+                color: var(--gold);
+            }
+        }
+
+        .glossary-def {
+            font-size: clamp(0.8rem, 1.35vw, 0.88rem);
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <header class="hero-header">
+            <div class="brand-lockup">
+                <div class="pan-badge" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="14" rx="9" ry="5"/>
+                        <path d="M3 14c0 2.8 4 5 9 5s9-2.2 9-5"/>
+                        <path d="M8.5 13.5c1 .8 2.2 1.2 3.5 1.2s2.5-.4 3.5-1.2"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="app-title">Goldschürf-Kompass</h1>
+                    <p class="app-subtitle">Grundlagen, Waschpfanne, Bachkunde, Profi-Tricks &amp; Rechtliches</p>
+                </div>
+            </div>
+            <span class="density-pill">Au Gold ≈ 19,3 g/cm³</span>
+        </header>
+
+        <!-- Tab-Navigation -->
+        <nav class="tab-nav" role="tablist" aria-label="Hauptbereiche">
+            <button type="button" id="tab-basics" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-basics">
+                <span>🥣</span>
+                <span>1. Grundlagen &amp; Pfanne</span>
+            </button>
+            <button type="button" id="tab-spots" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-spots">
+                <span>🌊</span>
+                <span>2. Spots &amp; Lesen</span>
+            </button>
+            <button type="button" id="tab-tips" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-tips">
+                <span>✨</span>
+                <span>3. Tipps &amp; Praxis</span>
+            </button>
+            <button type="button" id="tab-legal" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-legal">
+                <span>⚖️</span>
+                <span>4. Recht &amp; Sicherheit</span>
+            </button>
+        </nav>
+
+        <!-- ===================================================================
+             TAB 1: GRUNDLAGEN & PFANNE
+             =================================================================== -->
+        <section id="panel-basics" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-basics">
+            <div class="two-col-grid">
+                <div class="card">
+                    <span class="section-eyebrow">Physik &amp; Materialkunde</span>
+                    <h2 class="card-title">Warum Gold nach unten wandert</h2>
+                    <p class="body-copy">
+                        Gold besitzt eine extrem hohe Dichte von rund <strong>19,3 g/cm³</strong>. Quarzsand und normaler Bachkies liegen bei etwa <strong>2,65 g/cm³</strong>, Schwarzer Sand (Schwerminerale wie Magnetit oder Hämatit) meist zwischen <strong>4,5 und 5,2 g/cm³</strong>. Unter Wasser wirkt auf jedes Korn Auftrieb: Leichte Steine und Sande werden leichter aufgewirbelt und weggespült, während Gold durch seine Masse schneller absinkt und in Vertiefungen sowie hinter Riffles liegen bleibt.
+                    </p>
+
+                    <div class="density-bars" aria-label="Dichtevergleich">
+                        <div class="density-row">
+                            <div class="density-meta">
+                                <span>Gold (Au)</span>
+                                <span>~19,3 g/cm³</span>
+                            </div>
+                            <div class="density-track"><div class="density-fill" style="width:100%; background:var(--gold-bright);"></div></div>
+                        </div>
+                        <div class="density-row">
+                            <div class="density-meta">
+                                <span>Schwarzer Sand (z. B. Magnetit)</span>
+                                <span>~4,8–5,2 g/cm³</span>
+                            </div>
+                            <div class="density-track"><div class="density-fill" style="width:27%; background:var(--copper);"></div></div>
+                        </div>
+                        <div class="density-row">
+                            <div class="density-meta">
+                                <span>Quarzsand &amp; Kies</span>
+                                <span>~2,65 g/cm³</span>
+                            </div>
+                            <div class="density-track"><div class="density-fill" style="width:14%; background:var(--sage);"></div></div>
+                        </div>
+                    </div>
+
+                    <h3 class="card-title" style="font-size:1rem; margin-top:0.25rem;">Pfannenkunde: Material, Größe &amp; Aufbau</h3>
+                    <div class="spec-list">
+                        <div class="spec-item"><strong>Materialien:</strong> Kunststoff/ABS (leicht, griffig, oft mattiert oder schwarz/grün für guten Kontrast zum Gold), Stahl (robust, glatt, muss vor dem ersten Einsatz oft „angebrannt“ bzw. entfettet werden), Gummi (weich, stark dämpfend, gut für Feingold).</div>
+                        <div class="spec-item"><strong>Größen (z. B. 10–14 Zoll):</strong> Kleinere Pfannen (ca. 10 Zoll / 25 cm) eignen sich für Einsteiger, enge Bachstellen und das ruhige Finalisieren; größere Pfannen (12–14 Zoll / 30–35 cm) fassen mehr Material pro Durchgang, brauchen aber mehr Wasser und Kraft.</div>
+                        <div class="spec-item"><strong>Riffles &amp; Aufbau:</strong> Eine Pfanne kombiniert meist einen <strong>flachen Boden</strong> zum Sortieren und Finalisieren mit <strong>Riffles</strong> (Querrippen). <em>Flache Riffles</em> eignen sich gut für feines Gold und schnelles Auswaschen, <em>tiefe Riffles / V-Riffles</em> halten Material bei stärkerer Strömung oder groberem Kies sicher zurück. Die <strong>Schwallkante (Lippe)</strong> hilft, Material kontrolliert abzustreifen, ohne dass schwere Körner über den Rand springen.</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <span class="section-eyebrow">Interaktiver Wasch-Simulations-Trainer</span>
+                            <h2 class="card-title">Waschablauf Schritt für Schritt</h2>
+                        </div>
+                        <button type="button" id="reset-steps-btn" class="btn">Zurücksetzen</button>
+                    </div>
+
+                    <div class="progress-wrap">
+                        <div class="progress-top">
+                            <span id="steps-progress-text">0 von 5 Schritten erledigt</span>
+                            <span id="steps-progress-pct">0 %</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div id="steps-progress-fill" class="progress-fill"></div>
+                        </div>
+                    </div>
+
+                    <div id="wash-steps-list" class="spec-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 2: SPOTS & LESEN
+             =================================================================== -->
+        <section id="panel-spots" class="tab-panel" role="tabpanel" aria-labelledby="tab-spots">
+            <div class="two-col-grid">
+                <div class="card">
+                    <span class="section-eyebrow">Fluss- &amp; Bachkunde</span>
+                    <h2 class="card-title">Wo sich schwere Mineralien sammeln</h2>
+                    <div class="spec-list">
+                        <div class="spec-item"><strong>Innenkurven (Gleithang):</strong> Auf der Kurveninnenseite fließt das Wasser langsamer als am Prallhang. Nach Hochwasser lagert sich hier Material ab – besonders im unteren Drittel der Kiesbank und auf tieferen Schichten.</div>
+                        <div class="spec-item"><strong>Stromschnellen &amp; Kehrwasser/Wirbel:</strong> Direkt hinter Engstellen oder am Rand von Strömungen entstehen Wirbel und ruhigere Zonen, in denen schwere Körner ausfallen können.</div>
+                        <div class="spec-item"><strong>Felsritzen / Bedrock:</strong> Raue, zerklüftete Felsbänke oder festes Ton-/Geschiebebett wirken wie natürliche Fallen. Gold wandert durch das Lockermaterial hindurch bis auf diesen festen Untergrund.</div>
+                        <div class="spec-item"><strong>Große Steine (Boulder) &amp; Natur-Riffles:</strong> An der Strömungsseite und im strömungsberuhigten Bereich direkt hinter großen Steinen sowie in natürlichen Kiesrippen („Natur-Riffles“) entstehen typische Anreicherungszonen.</div>
+                    </div>
+
+                    <h3 class="card-title" style="font-size:1rem; margin-top:0.25rem;">Schwarzer Sand: Leitindikator, kein Gold-Garant</h3>
+                    <p class="body-copy">
+                        <strong>Schwarzer Sand</strong> besteht häufig aus schweren Eisenoxiden wie <strong>Magnetit</strong>, <strong>Hämatit</strong> oder <strong>Ilmenit</strong>. Weil diese Mineralien schwerer sind als Quarzsand, sammeln sie sich an denselben strömungsgünstigen Stellen wie Gold. Er zeigt dir also, dass die Strömung dort Schwerminerale sortiert – garantiert aber nicht automatisch, dass in genau dieser Pfanne auch Gold liegt.
+                    </p>
+                </div>
+
+                <div class="card">
+                    <span class="section-eyebrow">Interaktiver Spot-Check</span>
+                    <h2 class="card-title">Fluss-Finder &amp; Wasch-Strategie</h2>
+                    <p class="body-copy">Wähle ein oder mehrere Merkmale der Bachstelle aus, um eine grobe Einschätzung und Strategie zu erhalten:</p>
+
+                    <div id="spot-features-grid" class="feature-grid" role="group" aria-label="Bachmerkmale auswählen"></div>
+
+                    <div id="spot-result-box" class="spot-verdict-box" aria-live="polite"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 3: TIPPS, TRICKS & PROFI-PRAXIS
+             =================================================================== -->
+        <section id="panel-tips" class="tab-panel" role="tabpanel" aria-labelledby="tab-tips">
+            <div class="two-col-grid">
+                <div class="card">
+                    <span class="section-eyebrow">Praxiswissen</span>
+                    <h2 class="card-title">Bewährte Tricks &amp; häufige Anfängerfehler</h2>
+                    <div class="spec-list">
+                        <div class="spec-item"><strong>1. Sieben / Classifier nutzen:</strong> Grobe Steine zuerst aussortieren. Sie blockieren die Riffles, verbrauchen Platz und können beim Hantieren leichte Körner aufwirbeln.</div>
+                        <div class="spec-item"><strong>2. Geduld beim „Finalisieren“:</strong> Am Ende im ruhigen Wasser oder einer zweiten Schale nicht hetzen. Mit sanften Kreis- und Schwenkbewegungen trennt sich der letzte leichte Sand vom schweren Konzentrat.</div>
+                        <div class="spec-item"><strong>3. Pfanne leicht schräg halten &amp; Licht nutzen:</strong> Eine leichte Neigung nach vorn steuert das Abtragen des leichten Materials. Diffuses Licht oder Sonne seitlich/im Rücken erleichtert das Erkennen von Goldflittern; grelles Gegenlicht blendet auf der Wasseroberfläche.</div>
+                        <div class="spec-item"><strong>4. Snuffer Bottle richtig einsetzen:</strong> Erst leicht zusammendrücken, Spitze gezielt über das einzelne Flitterkorn setzen, loslassen und das Korn samt wenig Wasser ins Probenröhrchen (Vial) überführen.</div>
+                        <div class="spec-item"><strong>5. Typische Anfängerfehler vermeiden:</strong> Zu schnelles Schwenken spült Feingold über den Rand; zu viel Material auf einmal verhindert das Absinken schwerer Körner; unebener Untergrund oder unruhiges Wasser erschwert die Kontrolle.</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <span class="section-eyebrow">Im localStorage speicherbar</span>
+                            <h2 class="card-title">Ausrüstungs-Checkliste</h2>
+                        </div>
+                        <button type="button" id="reset-gear-btn" class="btn">Alle abwählen</button>
+                    </div>
+
+                    <div class="progress-wrap">
+                        <div class="progress-top">
+                            <span id="gear-progress-text">0 von 7 Ausrüstungsteilen gepackt</span>
+                            <span id="gear-progress-pct">0 %</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div id="gear-progress-fill" class="progress-fill"></div>
+                        </div>
+                    </div>
+
+                    <div id="gear-checklist" class="spec-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             TAB 4: RECHT, SICHERHEIT & GLOSSAR
+             =================================================================== -->
+        <section id="panel-legal" class="tab-panel" role="tabpanel" aria-labelledby="tab-legal">
+            <div class="legal-callout">
+                <strong>Allgemeine Orientierung (keine Rechtsberatung):</strong> Regeln zum Goldschürfen unterscheiden sich stark je nach Land, Bundesland oder Kanton sowie nach Gewässer und Grundstück. Prüfe vorab immer die örtlichen Bestimmungen (z. B. Gemeingebrauch an Gewässern, Eigentumsrechte an Ufer/Grundstück, Schutzgebiete, Entnahmeregeln oder Genehmigungspflichten).
+            </div>
+
+            <div class="two-col-grid">
+                <div class="card">
+                    <span class="section-eyebrow">Recht &amp; Umwelt</span>
+                    <h2 class="card-title">Rechtliche Grundsätze &amp; Naturschutz</h2>
+                    <div class="spec-list">
+                        <div class="spec-item"><strong>Gewässer &amp; Eigentum:</strong> Nicht jedes Gewässer oder Ufer darf frei betreten oder genutzt werden. Privatgrundstücke, Uferwege und bestimmte Gewässerkategorien unterliegen eigenen Regeln.</div>
+                        <div class="spec-item"><strong>Schutzgebiete &amp; Saison:</strong> Naturschutzgebiete, Laichschonzeiten oder besondere Schutzauflagen können das Schürfen einschränken oder untersagen.</div>
+                        <div class="spec-item"><strong>Umweltschutz am Bach:</strong> Keinen Müll hinterlassen, Uferböschungen und Kiesbänke nicht abgraben oder zerstören, Trübung im Rahmen halten und umgedrehte Steine wieder sinnvoll und stabil ablegen.</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <span class="section-eyebrow">Eigenverantwortung am Wasser</span>
+                    <h2 class="card-title">Sicherheit beim Goldschürfen</h2>
+                    <div class="spec-list">
+                        <div class="spec-item"><strong>Rutschige Steine &amp; Strömung:</strong> Nasse Steine und Algen sind extrem glatt – trittsicher gehen, Strömung nie unterschätzen und bei reißendem Wasser Abstand halten.</div>
+                        <div class="spec-item"><strong>Wetter, Hochwasser &amp; Kälte:</strong> Auf plötzliche Wetterumschwünge und Pegelanstiege (auch durch Regen weiter flussaufwärts) achten; kalte Luft und kaltes Wasser kühlen schnell aus.</div>
+                        <div class="spec-item"><strong>Zecken, Insekten &amp; Notfall:</strong> In Ufer- und Waldnähe auf Zecken und Insekten achten, ausreichend Trinkwasser mitnehmen und im Zweifel nicht allein an abgelegenen Stellen arbeiten.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <span class="section-eyebrow">Nachschlagewerk</span>
+                        <h2 class="card-title">Glossar wichtiger Begriffe</h2>
+                    </div>
+                </div>
+                <label for="glossary-search" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Glossar durchsuchen</label>
+                <input id="glossary-search" type="search" class="search-input" placeholder="Begriff suchen (z. B. Riffles, Bedrock, Snuffer Bottle, Gleithang)..." autocomplete="off" />
+                <div id="glossary-grid" class="glossary-grid"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. DATEN FÜR WASCH-TRAINER, SPOT-FINDER, AUSRÜSTUNG & GLOSSAR
+           ===================================================================== */
+        const WASH_STEPS = [
+            {
+                id: 'step-1',
+                title: '1. Material einfüllen & vollständig durchnässen',
+                tip: 'Gesiebtes Material (ohne grobe Steine) in die Pfanne geben, unter Wasser komplett durchfeuchten und Klumpen vorsichtig zerdrücken, damit sich feine Körner lösen.'
+            },
+            {
+                id: 'step-2',
+                title: '2. Schwenken & Schichten (Stratifikation)',
+                tip: 'Die Pfanne knapp unter der Wasseroberfläche kreisend oder rüttelnd bewegen. Schwere Mineralien und Gold sinken nach unten, leichteres Material wandert nach oben.'
+            },
+            {
+                id: 'step-3',
+                title: '3. Leichtes Material kontrolliert auswaschen',
+                tip: 'Pfanne leicht nach vorn neigen und mit ruhigen Bewegungen oberen Sand und Kies abtragen. Riffles bremsen den Fluss, sodass schwere Teilchen zurückbleiben.'
+            },
+            {
+                id: 'step-4',
+                title: '4. „Finalisieren“ im ruhigen Wasser oder zweiter Schale',
+                tip: 'Wenn nur noch wenig dunkles Konzentrat übrig ist, im ruhigen Wasser oder einer zweiten Schale besonders behutsam schwenken und abstreifen, damit kein Feingold verloren geht.'
+            },
+            {
+                id: 'step-5',
+                title: '5. Gold mit Snuffer Bottle / Pipette aufnehmen',
+                tip: 'Sichtbare Goldflitter bei passendem Licht gezielt mit der Snuffer Bottle ansaugen und in ein Probenröhrchen (Vial) füllen.'
+            }
+        ];
+
+        const SPOT_FEATURES = [
+            {
+                id: 'inner-bend',
+                label: 'Innenkurve (Gleithang)',
+                score: 3,
+                strategy: 'Am unteren Ende der Innenkurve graben und in tiefere Schichten (nahe festem Grund/Schwarzem Sand) gehen.'
+            },
+            {
+                id: 'bedrock',
+                label: 'Felsritzen / Bedrock',
+                score: 4,
+                strategy: 'Mit Löffel/Spatel vorsichtig aus Ritzen und Spalten kratzen – hier sammeln sich oft die schwersten Körner.'
+            },
+            {
+                id: 'behind-boulder',
+                label: 'Hinter großem Stein',
+                score: 3,
+                strategy: 'Strömungsberuhigten Bereich direkt hinter dem Stein sowie den Übergang zur Strömung prüfen.'
+            },
+            {
+                id: 'natural-riffles',
+                label: 'Natur-Riffles / Kiesbank',
+                score: 3,
+                strategy: 'Quer zur Strömung liegende Kies- oder Steinrippen abtragen und das Material darunter waschen.'
+            },
+            {
+                id: 'straight-fast',
+                label: 'Gerader, schneller Abschnitt',
+                score: -1,
+                strategy: 'Eher weniger ergiebig als Innenkurven oder Ritzen; nur an natürlichen Wirbeln/Kanten testen und schnell weiterwandern.'
+            }
+        ];
+
+        const GEAR_ITEMS = [
+            { id: 'gear-pan', label: 'Goldwaschpfanne (z. B. 10–14 Zoll)' },
+            { id: 'gear-classifier', label: 'Sieb / Classifier (für grobe Steine)' },
+            { id: 'gear-snuffer', label: 'Snuffer Bottle / Pipette' },
+            { id: 'gear-vial', label: 'Probenröhrchen / Vial' },
+            { id: 'gear-loupe', label: 'Lupe (zum genauen Prüfen)' },
+            { id: 'gear-boots', label: 'Gummistiefel / Wathose' },
+            { id: 'gear-shovel', label: 'Kleine Schaufel / Handspaten' }
+        ];
+
+        const GLOSSARY_ENTRIES = [
+            {
+                term: 'Riffles',
+                def: 'Quer- oder Längsrippen in Pfanne oder Waschrinne, die Strömung bremsen und schwere Mineralien zurückhalten.'
+            },
+            {
+                term: 'Bedrock',
+                def: 'Fester Felsuntergrund oder gewachsenes Gestein/Tonbett unter losem Bachkies, auf dem sich schweres Gold oft anreichert.'
+            },
+            {
+                term: 'Schwarzer Sand',
+                def: 'Dunkler Schwermineralsand (z. B. Magnetit, Hämatit, Ilmenit) mit höherer Dichte als Quarz – wichtiger Leitindikator, aber keine Goldgarantie.'
+            },
+            {
+                term: 'Snuffer Bottle',
+                def: 'Kleine Quetschflasche mit Röhrchen, mit der einzelne Goldkörner und feines Konzentrat präzise aufgesaugt werden.'
+            },
+            {
+                term: 'Flittergold / Feingold',
+                def: 'Sehr feine, flache oder winzige Goldpartikel, die beim schnellen Waschen leicht weggespült werden können.'
+            },
+            {
+                term: 'Classifier',
+                def: 'Sieb zum Vorsortieren, das grobe Steine zurückhält und nur feineres Material in die Pfanne lässt.'
+            },
+            {
+                term: 'Gleithang',
+                def: 'Innenseite einer Fluss- oder Bachkurve mit geringerer Strömung, an der sich abtransportiertes Material ablagert.'
+            },
+            {
+                term: 'Waschrinne / Sluice',
+                def: 'Längliche Rinne mit Riffles, durch die Bachwasser geleitet wird, um größere Materialmengen vorzukonzentrieren.'
+            }
+        ];
+
+        /* =====================================================================
+           2. PERSISTENZ IM LOCALSTORAGE (MIT SICHEREM FALLBACK)
+           ===================================================================== */
+        const STORAGE_KEYS = {
+            washSteps: 'goldschuerf_kompass_wash_steps_v1',
+            gearItems: 'goldschuerf_kompass_gear_v1'
+        };
+
+        function readJsonStorage(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                return parsed ?? fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+
+        function writeJsonStorage(key, value) {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch (_) {
+                // Ignorieren, falls Storage nicht verfügbar ist
+            }
+        }
+
+        let completedWashSteps = new Set(readJsonStorage(STORAGE_KEYS.washSteps, []));
+        let checkedGearItems = new Set(readJsonStorage(STORAGE_KEYS.gearItems, []));
+        let selectedSpotFeatures = new Set(['inner-bend', 'bedrock']);
+
+        /* =====================================================================
+           3. TAB-NAVIGATION
+           ===================================================================== */
+        const tabButtons = Array.from(document.querySelectorAll('.tab-btn[role="tab"]'));
+        const tabPanels = Array.from(document.querySelectorAll('.tab-panel[role="tabpanel"]'));
+
+        function activateTab(targetId) {
+            tabButtons.forEach(btn => {
+                const isSelected = btn.getAttribute('aria-controls') === targetId;
+                btn.setAttribute('aria-selected', String(isSelected));
+            });
+            tabPanels.forEach(panel => {
+                panel.classList.toggle('is-active', panel.id === targetId);
+            });
+        }
+
+        tabButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetId = btn.getAttribute('aria-controls');
+                if (targetId) activateTab(targetId);
+            });
+        });
+
+        /* =====================================================================
+           4. RENDERING: WASCH-TRAINER, SPOT-FINDER, AUSRÜSTUNG & GLOSSAR
+           ===================================================================== */
+        const washStepsListEl = document.getElementById('wash-steps-list');
+        const stepsProgressTextEl = document.getElementById('steps-progress-text');
+        const stepsProgressPctEl = document.getElementById('steps-progress-pct');
+        const stepsProgressFillEl = document.getElementById('steps-progress-fill');
+        const resetStepsBtn = document.getElementById('reset-steps-btn');
+
+        function renderWashSteps() {
+            washStepsListEl.innerHTML = '';
+            const total = WASH_STEPS.length;
+            let doneCount = 0;
+
+            WASH_STEPS.forEach(step => {
+                const isDone = completedWashSteps.has(step.id);
+                if (isDone) doneCount++;
+
+                const card = document.createElement('div');
+                card.className = `step-card${isDone ? ' is-done' : ''}`;
+
+                const label = document.createElement('label');
+                label.className = 'step-check-label';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'step-checkbox';
+                checkbox.checked = isDone;
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) completedWashSteps.add(step.id);
+                    else completedWashSteps.delete(step.id);
+                    writeJsonStorage(STORAGE_KEYS.washSteps, Array.from(completedWashSteps));
+                    renderWashSteps();
+                });
+
+                const titleSpan = document.createElement('span');
+                titleSpan.textContent = step.title;
+
+                label.appendChild(checkbox);
+                label.appendChild(titleSpan);
+
+                const tipP = document.createElement('p');
+                tipP.className = 'step-tip';
+                tipP.textContent = step.tip;
+
+                card.appendChild(label);
+                card.appendChild(tipP);
+                washStepsListEl.appendChild(card);
+            });
+
+            const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+            stepsProgressTextEl.textContent = `${doneCount} von ${total} Schritten erledigt`;
+            stepsProgressPctEl.textContent = `${pct} %`;
+            stepsProgressFillEl.style.width = `${pct}%`;
+        }
+
+        resetStepsBtn.addEventListener('click', () => {
+            completedWashSteps.clear();
+            writeJsonStorage(STORAGE_KEYS.washSteps, []);
+            renderWashSteps();
+        });
+
+        // --- Spot-Finder ---
+        const spotFeaturesGridEl = document.getElementById('spot-features-grid');
+        const spotResultBoxEl = document.getElementById('spot-result-box');
+
+        function renderSpotFeatures() {
+            spotFeaturesGridEl.innerHTML = '';
+            SPOT_FEATURES.forEach(feat => {
+                const isSelected = selectedSpotFeatures.has(feat.id);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'feature-chip';
+                btn.setAttribute('aria-pressed', String(isSelected));
+                btn.innerHTML = `<span>${feat.label}</span><span>${isSelected ? '✓' : '+'}</span>`;
+                btn.addEventListener('click', () => {
+                    if (selectedSpotFeatures.has(feat.id)) selectedSpotFeatures.delete(feat.id);
+                    else selectedSpotFeatures.add(feat.id);
+                    renderSpotFeatures();
+                    renderSpotVerdict();
+                });
+                spotFeaturesGridEl.appendChild(btn);
+            });
+        }
+
+        function renderSpotVerdict() {
+            const active = SPOT_FEATURES.filter(f => selectedSpotFeatures.has(f.id));
+            if (active.length === 0) {
+                spotResultBoxEl.innerHTML = `
+                    <span class="probability-badge prob-mid">Keine Auswahl</span>
+                    <p class="body-copy">Wähle oben ein oder mehrere Bachmerkmale aus, um eine Einschätzung der Schwermineral-Anreicherung und eine Wasch-Strategie zu erhalten.</p>
+                `;
+                return;
+            }
+
+            const totalScore = active.reduce((sum, f) => sum + f.score, 0);
+            let badgeClass = 'prob-mid';
+            let verdictTitle = 'Mittlere Anreicherungs-Wahrscheinlichkeit';
+            let summaryText = 'Hier lohnt sich ein Testschwenk mit anschließendem Blick auf schwarzen Sand und feine Schwerteilchen.';
+
+            if (totalScore >= 5) {
+                badgeClass = 'prob-high';
+                verdictTitle = 'Hohe Anreicherungs-Wahrscheinlichkeit';
+                summaryText = 'Kombination klassischer Fallen für Schwerminerale – besonders tiefere Lagen, Ritzen und strömungsberuhigte Übergänge sorgfältig prüfen.';
+            } else if (totalScore <= 0) {
+                badgeClass = 'prob-low';
+                verdictTitle = 'Geringere Anreicherungs-Wahrscheinlichkeit';
+                summaryText = 'Gleichmäßige, schnelle Strömung ohne deutliche Fallen lässt schwere Körner oft weiterwandern – lieber gezielt nach Kurven, Ritzen oder Hindernissen suchen.';
+            }
+
+            const strategyItems = active.map(f => `<li><strong>${f.label}:</strong> ${f.strategy}</li>`).join('');
+
+            spotResultBoxEl.innerHTML = `
+                <span class="probability-badge ${badgeClass}">${verdictTitle}</span>
+                <p class="body-copy">${summaryText}</p>
+                <ul style="padding-left:1.15rem; display:flex; flex-direction:column; gap:0.35rem; font-size:0.88rem; color:var(--text-secondary);">
+                    ${strategyItems}
+                </ul>
+            `;
+        }
+
+        // --- Ausrüstungs-Checkliste ---
+        const gearChecklistEl = document.getElementById('gear-checklist');
+        const gearProgressTextEl = document.getElementById('gear-progress-text');
+        const gearProgressPctEl = document.getElementById('gear-progress-pct');
+        const gearProgressFillEl = document.getElementById('gear-progress-fill');
+        const resetGearBtn = document.getElementById('reset-gear-btn');
+
+        function renderGearChecklist() {
+            gearChecklistEl.innerHTML = '';
+            const total = GEAR_ITEMS.length;
+            let checkedCount = 0;
+
+            GEAR_ITEMS.forEach(item => {
+                const isChecked = checkedGearItems.has(item.id);
+                if (isChecked) checkedCount++;
+
+                const card = document.createElement('div');
+                card.className = `step-card${isChecked ? ' is-done' : ''}`;
+
+                const label = document.createElement('label');
+                label.className = 'step-check-label';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'step-checkbox';
+                checkbox.checked = isChecked;
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) checkedGearItems.add(item.id);
+                    else checkedGearItems.delete(item.id);
+                    writeJsonStorage(STORAGE_KEYS.gearItems, Array.from(checkedGearItems));
+                    renderGearChecklist();
+                });
+
+                const textSpan = document.createElement('span');
+                textSpan.textContent = item.label;
+
+                label.appendChild(checkbox);
+                label.appendChild(textSpan);
+                card.appendChild(label);
+                gearChecklistEl.appendChild(card);
+            });
+
+            const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
+            gearProgressTextEl.textContent = `${checkedCount} von ${total} Ausrüstungsteilen gepackt`;
+            gearProgressPctEl.textContent = `${pct} %`;
+            gearProgressFillEl.style.width = `${pct}%`;
+        }
+
+        resetGearBtn.addEventListener('click', () => {
+            checkedGearItems.clear();
+            writeJsonStorage(STORAGE_KEYS.gearItems, []);
+            renderGearChecklist();
+        });
+
+        // --- Glossar ---
+        const glossarySearchEl = document.getElementById('glossary-search');
+        const glossaryGridEl = document.getElementById('glossary-grid');
+
+        function renderGlossary(filterText = '') {
+            const q = filterText.trim().toLowerCase();
+            const filtered = GLOSSARY_ENTRIES.filter(entry =>
+                !q ||
+                entry.term.toLowerCase().includes(q) ||
+                entry.def.toLowerCase().includes(q)
+            );
+
+            glossaryGridEl.innerHTML = '';
+
+            if (filtered.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'body-copy';
+                empty.textContent = 'Kein passender Glossarbegriff gefunden.';
+                glossaryGridEl.appendChild(empty);
+                return;
+            }
+
+            filtered.forEach(entry => {
+                const card = document.createElement('div');
+                card.className = 'glossary-card';
+                card.innerHTML = `
+                    <div class="glossary-term">${entry.term}</div>
+                    <div class="glossary-def">${entry.def}</div>
+                `;
+                glossaryGridEl.appendChild(card);
+            });
+        }
+
+        glossarySearchEl.addEventListener('input', (e) => {
+            renderGlossary(e.target.value);
+        });
+
+        /* =====================================================================
+           5. INITIALISIERUNG
+           ===================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            renderWashSteps();
+            renderSpotFeatures();
+            renderSpotVerdict();
+            renderGearChecklist();
+            renderGlossary('');
+        });
+    </script>
+</body>
+</html>
